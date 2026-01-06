@@ -27,9 +27,12 @@ setup(
     description=DESCRIPTION,
     long_description=LONG_DESCRIPTION,
     install_requires=[
-        'pymongo>=2.7.2',
+        'pymongo==3.12.3',
     ],
     platforms=['any'],
-    classifiers=CLASSIFIERS,
+    classifiers=CLASSIFIERS + [
+        'Programming Language :: Python :: 3',
+        'Programming Language :: Python :: 3.10',
+    ],
     test_suite='tests',
 )

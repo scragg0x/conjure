@@ -8,13 +8,14 @@ import bson
 _documents = []
 
 
+
 class DocumentMeta(type):
     def __new__(cls, name, bases, attrs):
-        metaclass = attrs.get('__metaclass__')
+        # metaclass = attrs.get('__metaclass__') # No longer needed in Py3
         super_new = super(DocumentMeta, cls).__new__
 
-        if metaclass and issubclass(metaclass, DocumentMeta):
-            return super_new(cls, name, bases, attrs)
+        # if metaclass and issubclass(metaclass, DocumentMeta):
+        #     return super_new(cls, name, bases, attrs)
 
         _fields = {}
         _name = [name]
@@ -51,7 +52,7 @@ class DocumentMeta(type):
                 if hasattr(Meta, k):
                     _meta[k] = getattr(Meta, k)
 
-        for attr_name, attr_value in attrs.iteritems():
+        for attr_name, attr_value in attrs.items():
             if hasattr(attr_value, '__class__') and issubclass(attr_value.__class__, BaseField):
                 attr_value.name = attr_name
 
@@ -92,7 +93,7 @@ class DocumentMeta(type):
         return new_cls
 
 
-class BaseDocument(object):
+class BaseDocument(object, metaclass=DocumentMeta):
 #    _fields = {}
 #    _meta = {}
 
@@ -100,7 +101,7 @@ class BaseDocument(object):
         self._data = {}
         self._search_index = None
 
-        for attr_name, attr_value in data.iteritems():
+        for attr_name, attr_value in data.items():
             try:
                 setattr(self, attr_name, attr_value)
             except AttributeError:
@@ -150,16 +151,16 @@ class BaseDocument(object):
         return len(self._fields)
 
     def __repr__(self):
-        return u'<%s: %s>' % (self.__class__.__name__, unicode(self))
+        return u'<%s: %s>' % (self.__class__.__name__, str(self))
 
     def __str__(self):
         try:
-            return unicode(self).encode('utf-8')
+            return str(self)
         except:
             doc_id = getattr(self, 'id', None)
 
             if doc_id:
-                return unicode(doc_id)
+                return str(doc_id)
 
             return '%s object' % self.__class__.__name__
 
@@ -179,7 +180,7 @@ class BaseDocument(object):
 
             doc = cls()
 
-            for field in cls._fields.itervalues():
+            for field in cls._fields.values():
                 if field.db_field in data:
                     doc._data[field.name] = field.to_python(data[field.db_field])
 
@@ -190,7 +191,7 @@ class BaseDocument(object):
     def to_mongo(self):
         doc = {}
 
-        for field_name, field in self._fields.iteritems():
+        for field_name, field in self._fields.items():
             value = self._data.get(field_name, None)
 
             if value is not None:
@@ -204,7 +205,7 @@ class BaseDocument(object):
     def to_json(self, only=None, methods=None):
         j = {}
 
-        only = only or self._fields.keys()
+        only = only or list(self._fields.keys())
 
         for field_name in only:
             field = self._fields[field_name]
@@ -224,7 +225,7 @@ class BaseDocument(object):
         return j
 
     def validate(self):
-        fields = [(field, getattr(self, name)) for name, field in self._fields.iteritems()]
+        fields = [(field, getattr(self, name)) for name, field in self._fields.items()]
 
         for field, value in fields:
             if value is not None:
@@ -352,9 +353,9 @@ class ObjectIdField(BaseField):
     def to_mongo(self, value):
         if value is not None and not isinstance(value, bson.objectid.ObjectId):
             try:
-                return bson.objectid.ObjectId(unicode(value))
-            except Exception, e:
-                raise ValidationError(unicode(e))
+                return bson.objectid.ObjectId(str(value))
+            except Exception as e:
+                raise ValidationError(str(e))
 
         return value
 
@@ -364,6 +365,6 @@ class ObjectIdField(BaseField):
 
     def validate(self, value):
         try:
-            bson.objectid.ObjectId(unicode(value))
+            bson.objectid.ObjectId(str(value))
         except bson.objectid.InvalidId:
             raise ValidationError('Invalid Object ID')

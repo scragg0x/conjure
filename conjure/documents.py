@@ -7,12 +7,12 @@ __all__ = ['Document', 'EmbeddedDocument']
 
 
 class Document(BaseDocument):
-    __metaclass__ = DocumentMeta
+
 
     id = ObjectIdField(db_field='_id')
     objects = Query(None, None)
 
-    def save(self, safe=True, insert=False):
+    def save(self, insert=False):
         self.validate()
 
         doc = self.to_mongo()
@@ -21,22 +21,28 @@ class Document(BaseDocument):
             collection = self.__class__.objects._collection
 
             if insert:
-                object_id = collection.insert(doc, safe=safe)
+                result = collection.insert_one(doc)
+                object_id = result.inserted_id
             else:
-                object_id = collection.save(doc, safe=safe)
-        except pymongo.errors.OperationFailure, err:
-            raise OperationError(unicode(err))
+                if '_id' in doc:
+                    object_id = doc['_id']
+                    collection.replace_one({'_id': object_id}, doc, upsert=True)
+                else:
+                    result = collection.insert_one(doc)
+                    object_id = result.inserted_id
+        except pymongo.errors.PyMongoError as err:
+            raise OperationError(str(err))
 
         self['id'] = object_id
 
-    def delete(self, safe=False):
+    def delete(self):
         #noinspection PyUnresolvedReferences
         object_id = self._fields['id'].to_mongo(self.id)
 
         try:
-            self.__class__.objects.filter_by(id=object_id).delete(safe=safe)
-        except pymongo.errors.OperationFailure, err:
-            raise OperationError(unicode(err))
+            self.__class__.objects.filter_by(id=object_id).delete()
+        except pymongo.errors.PyMongoError as err:
+            raise OperationError(str(err))
 
     def reload(self):
         data = self.__class__.objects.filter_by(id=self.id)._one()
@@ -52,5 +58,4 @@ class Document(BaseDocument):
 
 
 class EmbeddedDocument(BaseDocument):
-    __metaclass__ = DocumentMeta
     _meta = {'embedded': True}

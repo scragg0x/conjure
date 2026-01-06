@@ -16,15 +16,15 @@ _connections = {}
 
 class IndexMeta(type):
     def __new__(mcs, name, bases, attrs):
-        metaclass = attrs.get('__metaclass__')
+        # metaclass = attrs.get('__metaclass__') # Deprecated
         super_new = super(IndexMeta, mcs).__new__
 
-        if metaclass and issubclass(metaclass, IndexMeta):
-            return super_new(mcs, name, bases, attrs)
+        # if metaclass and issubclass(metaclass, IndexMeta):
+        #     return super_new(mcs, name, bases, attrs)
 
         terms = {}
 
-        for attr_name, attr_value in attrs.items():
+        for attr_name, attr_value in list(attrs.items()):
             if isinstance(attr_value, Term):
                 term = attr_value
 
@@ -57,8 +57,7 @@ class IndexMeta(type):
         return new_cls
 
 
-class Index(object):
-    __metaclass__ = IndexMeta
+class Index(object, metaclass=IndexMeta):
 
     def __init__(self):
         self._meta = self.__class__._meta
@@ -127,11 +126,11 @@ class Indexer(object):
                 doc[term.index_name] = value
 
         self._execute(self.index.connection.index, doc, self.index.namespace,
-                      self.index.doc_type, id=base64.b64encode(str(obj.id)), bulk=bulk)
+                      self.index.doc_type, id=base64.b64encode(str(obj.id).encode('ascii')), bulk=bulk)
 
     def delete_document(self, doc_id):
         self._execute(self.index.connection.delete, self.index.namespace,
-            self.index.doc_type, base64.b64encode(str(doc_id)))
+            self.index.doc_type, base64.b64encode(str(doc_id).encode('ascii')))
 
     def insert(self, obj):
         obj = self.index.model.to_python(obj)
@@ -143,7 +142,7 @@ class Indexer(object):
 
         fields = self.index.terms.keys()
 
-        if o.has_key('$set') and len(set(fields) - set(o['$set'].keys())) < len(fields):
+        if '$set' in o and len(set(fields) - set(o['$set'].keys())) < len(fields):
             obj = self.index.model.objects.only(*fields).filter(self.index.spec).with_id(obj_id)
 
             if obj is not None:
@@ -217,7 +216,7 @@ def search(indexes, query, page=1, limit=5, filters=None):
     result_set = ResultSet()
     result_set.query = query
 
-    if isinstance(query, (str, unicode)):
+    if isinstance(query, str):
         if query.endswith(':'):
             query = query[:-1]
 
@@ -229,7 +228,7 @@ def search(indexes, query, page=1, limit=5, filters=None):
     if not isinstance(query, pyes.FilteredQuery) and filters:
         term_filter = pyes.TermFilter()
 
-        for field, value in filters.iteritems():
+        for field, value in filters.items():
             term_filter.add(field, value)
 
         query = pyes.FilteredQuery(query, term_filter)
@@ -249,7 +248,7 @@ def search(indexes, query, page=1, limit=5, filters=None):
         result_set.max_score = response.max_score
 
         for i, hit in enumerate(response.hits):
-            result_set.append(models[hit['_index']].objects.with_id(base64.b64decode(hit['_id'])), {
+            result_set.append(models[hit['_index']].objects.with_id(base64.b64decode(hit['_id']).decode('ascii')), {
                 'rank': skip + i + 1,
                 'score': hit['_score'],
                 'relevance': int(hit['_score'] / result_set.max_score * 100)
@@ -321,7 +320,7 @@ def watch():
         for uri, _indexes in hosts.items():
             multiprocessing.Process(target=target, args=(uri, _indexes)).start()
     else:
-        target(*hosts.items()[0])
+        target(*list(hosts.items())[0])
 
     while True:
         time.sleep(1)

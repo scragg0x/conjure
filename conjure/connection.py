@@ -4,10 +4,6 @@ from pymongo.uri_parser import parse_uri
 
 _connections = {}
 
-try:
-    import gevent
-except ImportError:
-    gevent = None
 
 
 def _get_connection(hosts):
@@ -19,9 +15,9 @@ def _get_connection(hosts):
 
     if connection is None:
         try:
-            connection = _connections[key] = MongoClient(hosts, use_greenlets=gevent is not None)
+            connection = _connections[key] = MongoClient(hosts)
         except Exception as e:
-            raise ConnectionError(e.message)
+            raise ConnectionError(str(e))
 
     return connection
 
@@ -37,6 +33,9 @@ def connect(uri):
     db = _get_connection(hosts)[database]
 
     if username and password:
-        db.authenticate(username, password)
+        # Note: authentication should ideally be handled via URI or MongoClient params in PyMongo 3+
+        # But for backward compat with this structure, we try to authenticate if method exists
+        if hasattr(db, 'authenticate'):
+            db.authenticate(username, password)
 
     return db

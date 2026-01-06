@@ -31,7 +31,7 @@ class QueryTest(unittest.TestCase):
         self.assertEqual(len(users), 2)
         results = list(users)
         self.assertTrue(isinstance(results[0], User))
-        self.assertTrue(isinstance(results[0].id, (bson.objectid.ObjectId, str, unicode)))
+        self.assertTrue(isinstance(results[0].id, (bson.objectid.ObjectId, str)))
         self.assertEqual(results[0].name, 'User A')
         self.assertEqual(results[0].age, 20)
         self.assertEqual(results[1].name, 'User B')

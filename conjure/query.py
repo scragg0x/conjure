@@ -90,7 +90,7 @@ class Query(object):
 
     def ensure_index(self, key_or_list):
         indexes = self._transform_key_list(key_or_list)
-        self._collection.ensure_index(indexes)
+        self._collection.create_index(indexes)
         return self
 
     def find(self, *expressions):
@@ -112,7 +112,7 @@ class Query(object):
         return self
 
     def filter_by(self, **kwargs):
-        for k, v in kwargs.iteritems():
+        for k, v in kwargs.items():
             self._spec &= getattr(self._document_cls, k).eq(v)
 
         return self
@@ -124,7 +124,7 @@ class Query(object):
         return self
 
     def exclude_by(self, **kwargs):
-        for k, v in kwargs.iteritems():
+        for k, v in kwargs.items():
             self._spec &= ~getattr(self._document_cls, k).eq(v)
 
         return self
@@ -149,7 +149,10 @@ class Query(object):
 
     def in_bulk(self, object_ids):
         field = self._document_cls.id
-        return  dict([(doc.id, doc) for doc in self.filter(field.in_(map(field.to_mongo, object_ids)))])
+        return  dict([(doc.id, doc) for doc in self.filter(field.in_(list(map(field.to_mongo, object_ids))))])
+
+    def __next__(self):
+        return self.next()
 
     def next(self):
         try:
@@ -159,7 +162,7 @@ class Query(object):
                 return self.next()
 
             return obj
-        except StopIteration, e:
+        except StopIteration as e:
             self.rewind()
             raise e
 
@@ -192,7 +195,7 @@ class Query(object):
         self._fields = {'_cls': 1}
 
         for expr in exprs:
-            if isinstance(expr, basestring):
+            if isinstance(expr, str):
                 try:
                     field = lookup_field(self._document_cls, expr)
                     self._fields[field.get_key(False)] = 1
@@ -221,23 +224,26 @@ class Query(object):
 
         return plan
 
-    def delete(self, safe=False):
-        return self._collection.remove(self._compile_spec(), safe=safe)
+    def delete(self):
+        return self._collection.delete_many(self._compile_spec())
 
-    def _update(self, update, safe, upsert, multi):
+    def _update(self, update, upsert, multi):
         try:
-            self._collection.update(self._compile_spec(), update, safe=safe, upsert=upsert, multi=multi)
-        except pymongo.errors.OperationFailure, err:
-            raise OperationError(unicode(err))
+             if multi:
+                 self._collection.update_many(self._compile_spec(), update, upsert=upsert)
+             else:
+                 self._collection.update_one(self._compile_spec(), update, upsert=upsert)
+        except pymongo.errors.PyMongoError as err:
+            raise OperationError(str(err))
 
-    def update(self, update_spec, safe=False):
-        self._update(update_spec.compile(), safe, False, True)
+    def update(self, update_spec):
+        self._update(update_spec.compile(), False, True)
 
-    def update_one(self, update_spec, safe=False):
-        self._update(update_spec.compile(), safe, False, False)
+    def update_one(self, update_spec):
+        self._update(update_spec.compile(), False, False)
 
-    def upsert(self, update_spec, safe=False):
-        self._update(update_spec.compile(), safe, True, False)
+    def upsert(self, update_spec):
+        self._update(update_spec.compile(), True, False)
 
     def group(self, key, initial, reduce, finalize=None):
         return self._collection.group(key, self._compile_spec(), initial, reduce, finalize)

@@ -7,9 +7,9 @@ import unittest
 
 
 test_file_strings = glob.glob('tests/test_*.py')
-module_strings = [str[len('tests/'):len(str) - len('.py')]
-                  for str in test_file_strings]
-suites = [unittest.defaultTestLoader.loadTestsFromName(str) for str
+module_strings = [s[len('tests/'):len(s) - len('.py')]
+                  for s in test_file_strings]
+suites = [unittest.defaultTestLoader.loadTestsFromName(s) for s
           in module_strings]
 testSuite = unittest.TestSuite(suites)
 text_runner = unittest.TextTestRunner().run(testSuite)

@@ -28,11 +28,11 @@ class StringField(String, BaseField):
 
     def to_python(self, value):
         if value is not None:
-            return unicode(value)
+            return str(value)
         return ''
 
     def validate(self, value):
-        assert isinstance(value, (str, unicode))
+        assert isinstance(value, str)
 
         if self.max_length is not None and len(value) > self.max_length:
             raise ValidationError('String field "%s" value is too long (%s max, but %s)' % (self.name, self.max_length, len(value)))
@@ -68,9 +68,12 @@ class IntegerField(Number, BaseField):
         return int(value)
 
     def validate(self, value):
+        if self.choices:
+            if value not in list(map(itemgetter(0), self.choices)):
+                raise ValidationError('Value must be one of %s.' % str(self.choices))
         try:
             value = int(value)
-        except:
+        except Exception as e:
             raise ValidationError('field "%s" value %s could not be converted to int' % (self.name, value))
 
         if self.min_value is not None and value < self.min_value:
@@ -198,7 +201,7 @@ class ListField(List, BaseField):
 
         try:
             [self.field.validate(item) for item in value]
-        except Exception, err:
+        except Exception as err:
             raise ValidationError('Invalid ListField item (%s)' % str(err))
 
     def add_to_document(self, cls):
@@ -235,22 +238,22 @@ class MapField(BaseField):
         BaseField.__init__(self, **kwargs)
 
     def to_python(self, value):
-        return dict((k, self.field.to_python(item)) for k, item in value.iteritems())
+        return dict((k, self.field.to_python(item)) for k, item in value.items())
 
     def to_mongo(self, value):
-        return dict((k, self.field.to_mongo(item)) for k, item in value.iteritems())
+        return dict((k, self.field.to_mongo(item)) for k, item in value.items())
 
     def to_json(self, value):
         value = value or {}
-        return dict((k, self.field.to_json(item)) for k, item in value.iteritems())
+        return dict((k, self.field.to_json(item)) for k, item in value.items())
 
     def validate(self, value):
         if not isinstance(value, dict):
             raise ValidationError('Only dict may be used in a map field')
 
         try:
-            [self.field.validate(item) for item in value.itervalues()]
-        except Exception, err:
+            [self.field.validate(item) for item in value.values()]
+        except Exception as err:
             raise ValidationError('Invalid MapField item (%s)' % str(err))
 
     def __getitem__(self, key):
@@ -273,7 +276,7 @@ class MapField(BaseField):
                                 left, _, right = name.rpartition(self.field.name)
                                 return left + self.get_key(True) + right
 
-                        e.expressions = dict((wrap(key), item) for key, item in e.expressions.iteritems())
+                        e.expressions = dict((wrap(key), item) for key, item in e.expressions.items())
 
                     new_expression = expressions[0]
 

@@ -21,7 +21,7 @@ class User(documents.Document):
     settings = fields.EmbeddedDocumentField(Settings)
     joined_on = fields.DateTimeField(default=datetime.datetime.now)
 
-    def __unicode__(self):
+    def __str__(self):
         return self.username
 
     class Meta:
@@ -181,8 +181,8 @@ class SpecTest(unittest.TestCase):
         class User(EmbeddedDocument):
             notes = ListField(EmbeddedDocumentField(Note))
 
-        self.assertEqual(User.notes.replace_with(Note(text='It works!')), {'$set': {'notes.$': {'text': u'It works!'}}})
-        self.assertEqual(User.notes % Note(text='It works!'), {'$set': {'notes.$': {'text': u'It works!'}}})
+        self.assertEqual(User.notes.replace_with(Note(text='It works!')), {'$set': {'notes.$': {'text': 'It works!'}}})
+        self.assertEqual(User.notes % Note(text='It works!'), {'$set': {'notes.$': {'text': 'It works!'}}})
 
 if __name__ == '__main__':
     unittest.main()

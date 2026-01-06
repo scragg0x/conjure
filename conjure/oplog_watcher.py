@@ -50,7 +50,9 @@ class OplogWatcher(object):
             filter['ts'] = {'$gt': ts}
 
             try:
-                cursor = oplog.find(filter, tailable=True)
+                import pymongo
+                # CursorType.TAILABLE_AWAIT is for tailable=True equivalent (blocking)
+                cursor = oplog.find(filter, cursor_type=pymongo.CursorType.TAILABLE_AWAIT)
 
                 while True:
                     for doc in cursor:
